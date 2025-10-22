@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Gestión de Eventos - Ferias Colombia</title>
+    <link rel="stylesheet" href="../css/estilos.css">
+</head>
+<body>
+    <header>
+        <h1>Gestión de Eventos</h1>
+        <nav>
+            <a href="index.html">Inicio</a>
+            <a href="eventos.html">Eventos</a>
+            <a href="compras.html">Compras</a>
+            <a href="admin.html">Administrador</a>
+        </nav>
+    </header>
+
+    <main>
+        <section id="listar-eventos">
+            <h2>Lista de Eventos</h2>
+            <div id="filtros">
+                <input type="date" id="filtro-fecha" placeholder="Filtrar por fecha">
+                <input type="text" id="filtro-municipio" placeholder="Filtrar por municipio">
+                <input type="text" id="filtro-departamento" placeholder="Filtrar por departamento">
+                <button id="btn-filtrar">Filtrar</button>
+                <button id="btn-limpiar-filtros">Limpiar Filtros</button>
+            </div>
+            <div id="eventos-lista"></div>
+        </section>
+
+        <section id="crear-evento">
+            <h2>Crear Nuevo Evento</h2>
+            <form id="form-evento">
+                <div>
+                    <label for="nombre">Nombre del Evento:</label>
+                    <input type="text" id="nombre" required>
+                </div>
+                <div>
+                    <label for="descripcion">Descripción:</label>
+                    <textarea id="descripcion" required></textarea>
+                </div>
+                <div>
+                    <label for="fecha-inicio">Fecha y Hora de Inicio (YYYY-MM-DD HH:MM:SS):</label>
+                    <input type="text" id="fecha-inicio" placeholder="2024-12-25 20:00:00" required>
+                </div>
+                <div>
+                    <label for="fecha-fin">Fecha y Hora de Fin (YYYY-MM-DD HH:MM:SS):</label>
+                    <input type="text" id="fecha-fin" placeholder="2024-12-25 23:00:00" required>
+                </div>
+                <div>
+                    <label for="municipio">Municipio:</label>
+                    <input type="text" id="municipio">
+                </div>
+                <div>
+                    <label for="departamento">Departamento:</label>
+                    <input type="text" id="departamento">
+                </div>
+                <button type="submit">Crear Evento</button>
+            </form>
+        </section>
+    </main>
+
+    <script src="../js/eventos.js"></script>
+    <script>
+        // Cargar eventos al cargar la página
+        document.addEventListener('DOMContentLoaded', () => {
+            cargarEventos();
+
+            // Event listeners
+            document.getElementById('btn-filtrar').addEventListener('click', filtrarEventos);
+            document.getElementById('btn-limpiar-filtros').addEventListener('click', () => {
+                document.getElementById('filtro-fecha').value = '';
+                document.getElementById('filtro-municipio').value = '';
+                document.getElementById('filtro-departamento').value = '';
+                cargarEventos();
+            });
+
+            document.getElementById('form-evento').addEventListener('submit', crearNuevoEvento);
+        });
+
+        async function cargarEventos() {
+            try {
+                const response = await fetchEvents();
+                mostrarEventos(response.eventos);
+            } catch (error) {
+                console.error('Error cargando eventos:', error);
+                alert('Error al cargar los eventos');
+            }
+        }
+
+        function mostrarEventos(eventos) {
+            const container = document.getElementById('eventos-lista');
+            container.innerHTML = '';
+
+            if (eventos.length === 0) {
+                container.innerHTML = '<p>No hay eventos disponibles</p>';
+                return;
+            }
+
+            eventos.forEach(evento => {
+                const eventoDiv = document.createElement('div');
+                eventoDiv.className = 'evento-card';
+                eventoDiv.innerHTML = `
+                    <h3>${evento.nombre}</h3>
+                    <p><strong>Descripción:</strong> ${evento.descripcion}</p>
+                    <p><strong>Inicio:</strong> ${new Date(evento.fecha_inicio).toLocaleString()}</p>
+                    <p><strong>Fin:</strong> ${new Date(evento.fecha_fin).toLocaleString()}</p>
+                    <p><strong>Ubicación:</strong> ${evento.municipio || 'N/A'}, ${evento.departamento || 'N/A'}</p>
+                    <p><strong>Estado:</strong> ${evento.estado}</p>
+                    ${evento.artistas && evento.artistas.length > 0 ? `
+                        <div class="artistas">
+                            <h4>Artistas:</h4>
+                            <ul>
+                                ${evento.artistas.map(artista => `<li>${artista.nombres} ${artista.apellidos} - ${artista.genero_musical}</li>`).join('')}
+                            </ul>
+                        </div>
+                    ` : ''}
+                    ${evento.boleteria && evento.boleteria.length > 0 ? `
+                        <div class="boleteria">
+                            <h4>Boletería:</h4>
+                            <ul>
+                                ${evento.boleteria.map(boleto => `<li>${boleto.nombre_localidad}: $${boleto.valor} (${boleto.cantidad_disponible} disponibles)</li>`).join('')}
+                            </ul>
+                        </div>
+                    ` : ''}
+                `;
+                container.appendChild(eventoDiv);
+            });
+        }
+
+        async function filtrarEventos() {
+            const fecha = document.getElementById('filtro-fecha').value;
+            const municipio = document.getElementById('filtro-municipio').value.trim();
+            const departamento = document.getElementById('filtro-departamento').value.trim();
+
+            const filters = {};
+            if (fecha) filters.fecha = fecha;
+            if (municipio) filters.municipio = municipio;
+            if (departamento) filters.departamento = departamento;
+
+            try {
+                const response = await fetchEvents(filters);
+                mostrarEventos(response.eventos);
+            } catch (error) {
+                console.error('Error filtrando eventos:', error);
+                alert('Error al filtrar los eventos');
+            }
+        }
+
+        async function crearNuevoEvento(e) {
+            e.preventDefault();
+
+            const eventData = {
+                nombre: document.getElementById('nombre').value.trim(),
+                descripcion: document.getElementById('descripcion').value.trim(),
+                fecha_inicio: document.getElementById('fecha-inicio').value.trim(),
+                fecha_fin: document.getElementById('fecha-fin').value.trim(),
+                municipio: document.getElementById('municipio').value.trim() || null,
+                departamento: document.getElementById('departamento').value.trim() || null
+            };
+
+            try {
+                const response = await createEvent(eventData);
+                if (response.mensaje) {
+                    alert(response.mensaje);
+                    document.getElementById('form-evento').reset();
+                    cargarEventos(); // Recargar la lista
+                } else if (response.error) {
+                    alert('Error: ' + response.error);
+                }
+            } catch (error) {
+                console.error('Error creando evento:', error);
+                alert('Error al crear el evento: ' + error.message);
+            }
+        }
+    </script>
+</body>
+</html>

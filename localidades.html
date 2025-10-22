@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Gestión de Localidades - Ferias Colombia</title>
+    <link rel="stylesheet" href="../css/estilos.css">
+</head>
+<body>
+    <header>
+        <h1>Gestión de Localidades</h1>
+        <nav>
+            <a href="index.html">Inicio</a>
+            <a href="eventos.html">Eventos</a>
+            <a href="compras.html">Compras</a>
+            <a href="admin.html">Administrador</a>
+        </nav>
+    </header>
+
+    <main>
+        <section id="listar-localidades">
+            <h2>Lista de Localidades</h2>
+            <button id="btn-recargar">Recargar Lista</button>
+            <div id="localidades-lista"></div>
+        </section>
+
+        <section id="crear-localidad">
+            <h2>Crear Nueva Localidad</h2>
+            <form id="form-localidad">
+                <div>
+                    <label for="codigo-localidad">Código de Localidad:</label>
+                    <input type="text" id="codigo-localidad" maxlength="10" required>
+                    <small>Solo letras y números, máximo 10 caracteres</small>
+                </div>
+                <div>
+                    <label for="nombre-localidad">Nombre de Localidad:</label>
+                    <input type="text" id="nombre-localidad" required>
+                </div>
+                <button type="submit">Crear Localidad</button>
+            </form>
+        </section>
+    </main>
+
+    <script src="../js/localidades.js"></script>
+    <script>
+        // Cargar localidades al cargar la página
+        document.addEventListener('DOMContentLoaded', () => {
+            cargarLocalidades();
+
+            // Event listeners
+            document.getElementById('btn-recargar').addEventListener('click', cargarLocalidades);
+            document.getElementById('form-localidad').addEventListener('submit', crearNuevaLocalidad);
+
+            // Validación en tiempo real para código
+            document.getElementById('codigo-localidad').addEventListener('input', (e) => {
+                e.target.value = e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '');
+            });
+        });
+
+        async function cargarLocalidades() {
+            try {
+                const response = await fetchLocalidades();
+                mostrarLocalidades(response.localidades);
+            } catch (error) {
+                console.error('Error cargando localidades:', error);
+                alert('Error al cargar las localidades');
+            }
+        }
+
+        function mostrarLocalidades(localidades) {
+            const container = document.getElementById('localidades-lista');
+            container.innerHTML = '';
+
+            if (localidades.length === 0) {
+                container.innerHTML = '<p>No hay localidades disponibles</p>';
+                return;
+            }
+
+            const table = document.createElement('table');
+            table.innerHTML = `
+                <thead>
+                    <tr>
+                        <th>ID</th>
+                        <th>Código</th>
+                        <th>Nombre</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    ${localidades.map(localidad => `
+                        <tr>
+                            <td>${localidad.id}</td>
+                            <td>${localidad.codigo_localidad}</td>
+                            <td>${localidad.nombre_localidad}</td>
+                        </tr>
+                    `).join('')}
+                </tbody>
+            `;
+            container.appendChild(table);
+        }
+
+        async function crearNuevaLocalidad(e) {
+            e.preventDefault();
+
+            const localidadData = {
+                codigo_localidad: document.getElementById('codigo-localidad').value.trim(),
+                nombre_localidad: document.getElementById('nombre-localidad').value.trim()
+            };
+
+            // Validación adicional
+            if (!/^[A-Z0-9]{1,10}$/.test(localidadData.codigo_localidad)) {
+                alert('El código debe contener solo letras y números (máximo 10 caracteres)');
+                return;
+            }
+
+            try {
+                const response = await createLocalidad(localidadData);
+                alert(response.mensaje);
+                document.getElementById('form-localidad').reset();
+                cargarLocalidades(); // Recargar la lista
+            } catch (error) {
+                console.error('Error creando localidad:', error);
+                alert('Error al crear la localidad');
+            }
+        }
+    </script>
+</body>
+</html>

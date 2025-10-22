@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Gestión de Boletería - Ferias Colombia</title>
+    <link rel="stylesheet" href="../css/estilos.css">
+</head>
+<body>
+    <header>
+        <h1>Gestión de Boletería</h1>
+        <nav>
+            <a href="index.html">Inicio</a>
+            <a href="eventos.html">Eventos</a>
+            <a href="compras.html">Compras</a>
+            <a href="admin.html">Administrador</a>
+        </nav>
+    </header>
+
+    <main>
+        <section id="consultar-boleteria">
+            <h2>Consultar Boletería de Evento</h2>
+            <div>
+                <label for="id-evento-consulta">ID del Evento:</label>
+                <input type="number" id="id-evento-consulta" required>
+                <button id="btn-consultar">Consultar</button>
+            </div>
+            <div id="boleteria-lista"></div>
+        </section>
+
+        <section id="crear-boleteria">
+            <h2>Crear Boletería para Evento</h2>
+            <form id="form-boleteria">
+                <div>
+                    <label for="id-evento-crear">ID del Evento:</label>
+                    <input type="number" id="id-evento-crear" required>
+                </div>
+                <div id="boleteria-items">
+                        <h3>Items de Boletería</h3>
+                        <div class="boleteria-item">
+                            <label>Localidad:</label>
+                            <select class="localidad-select" required>
+                                <option value="">Seleccionar Localidad</option>
+                            </select>
+                            <label>Valor:</label>
+                            <input type="number" class="valor-input" placeholder="Valor" step="0.01" min="0" required>
+                            <label>Cantidad:</label>
+                            <input type="number" class="cantidad-input" placeholder="Cantidad" min="1" required>
+                            <button type="button" class="btn-remover">Remover</button>
+                        </div>
+                    </div>
+                <button type="button" id="btn-agregar-item">Agregar Item</button>
+                <button type="submit">Crear Boletería</button>
+            </form>
+        </section>
+    </main>
+
+    <script src="../js/boletos.js"></script>
+    <script src="../js/localidades.js"></script>
+    <script>
+        let localidades = [];
+
+        // Cargar localidades al cargar la página
+        document.addEventListener('DOMContentLoaded', async () => {
+            await cargarLocalidades();
+
+            // Event listeners
+            document.getElementById('btn-consultar').addEventListener('click', consultarBoleteria);
+            document.getElementById('btn-agregar-item').addEventListener('click', agregarItemBoleteria);
+            document.getElementById('form-boleteria').addEventListener('submit', crearBoleteriaEvento);
+
+            // Event delegation para botones de remover
+            document.getElementById('boleteria-items').addEventListener('click', (e) => {
+                if (e.target.classList.contains('btn-remover')) {
+                    e.target.closest('.boleteria-item').remove();
+                }
+            });
+        });
+
+        async function cargarLocalidades() {
+            try {
+                const response = await fetchLocalidades();
+                localidades = response.localidades;
+                poblarSelectsLocalidades();
+            } catch (error) {
+                console.error('Error cargando localidades:', error);
+                alert('Error al cargar las localidades');
+            }
+        }
+
+        function poblarSelectsLocalidades() {
+            const selects = document.querySelectorAll('.localidad-select');
+            selects.forEach(select => {
+                select.innerHTML = '<option value="">Seleccionar Localidad</option>';
+                localidades.forEach(localidad => {
+                    const option = document.createElement('option');
+                    option.value = localidad.id;
+                    option.textContent = `${localidad.codigo_localidad} - ${localidad.nombre_localidad}`;
+                    select.appendChild(option);
+                });
+            });
+        }
+
+        async function consultarBoleteria() {
+            const idEvento = document.getElementById('id-evento-consulta').value;
+            if (!idEvento) {
+                alert('Por favor ingrese el ID del evento');
+                return;
+            }
+
+            try {
+                const response = await fetchBoleteria(parseInt(idEvento));
+                mostrarBoleteria(response.boleteria);
+            } catch (error) {
+                console.error('Error consultando boletería:', error);
+                alert('Error al consultar la boletería');
+            }
+        }
+
+        function mostrarBoleteria(boleteria) {
+            const container = document.getElementById('boleteria-lista');
+            container.innerHTML = '';
+
+            if (boleteria.length === 0) {
+                container.innerHTML = '<p>No hay boletería disponible para este evento</p>';
+                return;
+            }
+
+            const table = document.createElement('table');
+            table.innerHTML = `
+                <thead>
+                    <tr>
+                        <th>ID</th>
+                        <th>Localidad</th>
+                        <th>Valor</th>
+                        <th>Cantidad Disponible</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    ${boleteria.map(item => `
+                        <tr>
+                            <td>${item.id}</td>
+                            <td>${item.id_localidad}</td>
+                            <td>$${item.valor}</td>
+                            <td>${item.cantidad_disponible}</td>
+                        </tr>
+                    `).join('')}
+                </tbody>
+            `;
+            container.appendChild(table);
+        }
+
+        function agregarItemBoleteria() {
+            const container = document.getElementById('boleteria-items');
+            const itemDiv = document.createElement('div');
+            itemDiv.className = 'boleteria-item';
+            itemDiv.innerHTML = `
+                <label>Localidad:</label>
+                <select class="localidad-select" required>
+                    <option value="">Seleccionar Localidad</option>
+                </select>
+                <label>Valor:</label>
+                <input type="number" class="valor-input" placeholder="Valor" step="0.01" min="0" required>
+                <label>Cantidad:</label>
+                <input type="number" class="cantidad-input" placeholder="Cantidad" min="1" required>
+                <button type="button" class="btn-remover">Remover</button>
+            `;
+            container.appendChild(itemDiv);
+            poblarSelectsLocalidades();
+        }
+
+        async function crearBoleteriaEvento(e) {
+            e.preventDefault();
+
+            const idEvento = parseInt(document.getElementById('id-evento-crear').value);
+            const items = document.querySelectorAll('.boleteria-item');
+
+            if (!idEvento) {
+                alert('Por favor ingrese el ID del evento');
+                return;
+            }
+
+            if (items.length === 0) {
+                alert('Por favor agregue al menos un item de boletería');
+                return;
+            }
+
+            const boleteria = [];
+            for (let item of items) {
+                const localidadId = item.querySelector('.localidad-select').value;
+                const valor = parseFloat(item.querySelector('.valor-input').value);
+                const cantidad = parseInt(item.querySelector('.cantidad-input').value);
+
+                if (!localidadId || !valor || !cantidad) {
+                    alert('Por favor complete todos los campos de los items');
+                    return;
+                }
+
+                boleteria.push({
+                    id_localidad: parseInt(localidadId),
+                    valor: valor,
+                    cantidad: cantidad
+                });
+            }
+
+            try {
+                const response = await createBoleteria(idEvento, boleteria);
+                if (response.mensaje) {
+                    alert(response.mensaje);
+                    document.getElementById('form-boleteria').reset();
+                    // Limpiar items
+                    document.getElementById('boleteria-items').innerHTML = '';
+                    agregarItemBoleteria(); // Agregar uno vacío
+                } else if (response.error) {
+                    alert('Error: ' + response.error);
+                }
+            } catch (error) {
+                console.error('Error creando boletería:', error);
+                alert('Error al crear la boletería: ' + error.message);
+            }
+        }
+    </script>
+</body>
+</html>
